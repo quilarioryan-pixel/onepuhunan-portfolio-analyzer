@@ -126,7 +126,7 @@ if "df_centers" not in st.session_state:
                 df_c[col] = ""
         df_c = df_c[CENTER_COLS].map(clean_val)
         df_c["Collection time"] = df_c["Collection time"].apply(format_time_12h)
-        st.session_state.df_centers = df_c
+        st.session_state.df_centers = df_c.sort_values(by="Loan group customer effective name", key=lambda s: s.str.lower()).reset_index(drop=True)
     else:
         st.session_state.df_centers = pd.DataFrame(columns=CENTER_COLS)
 
@@ -425,7 +425,7 @@ with tab2:
             if col not in uploaded.columns: uploaded[col] = ""
         uploaded = uploaded[CENTER_COLS].map(clean_val)
         uploaded["Collection time"] = uploaded["Collection time"].apply(format_time_12h)
-        st.session_state.df_centers = uploaded[uploaded["Loan group customer effective name"] != ""].reset_index(drop=True)
+        st.session_state.df_centers = uploaded[uploaded["Loan group customer effective name"] != ""].sort_values(by="Loan group customer effective name", key=lambda s: s.str.lower()).reset_index(drop=True)
         st.success("Center Master List updated for this session!")
 
     fc_s1, fc_s2 = st.columns([2, 1])
@@ -435,6 +435,7 @@ with tab2:
         so_list = ["All Sales Officers"] + sorted([s for s in st.session_state.df_centers["Sales Officer"].unique() if s])
         sel_so_filt = st.selectbox("Filter by Sales Officer:", so_list, key="t2_so_filt")
 
+    st.session_state.df_centers = st.session_state.df_centers.sort_values(by="Loan group customer effective name", key=lambda s: s.str.lower()).reset_index(drop=True)
     view_df = st.session_state.df_centers.copy()
     if sel_so_filt != "All Sales Officers":
         view_df = view_df[view_df["Sales Officer"] == sel_so_filt]
