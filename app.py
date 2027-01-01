@@ -428,11 +428,30 @@ with tab2:
         st.session_state.df_centers = uploaded[uploaded["Loan group customer effective name"] != ""].reset_index(drop=True)
         st.success("Center Master List updated for this session!")
 
-    edited_df = st.data_editor(st.session_state.df_centers, num_rows="dynamic", use_container_width=True)
-    st.session_state.df_centers = edited_df
+    fc_s1, fc_s2 = st.columns([2, 1])
+    with fc_s1:
+        search_txt = st.text_input("🔍 Search Center, Officer, or Time:", placeholder="Type center name, officer, or time to filter...", key="t2_search")
+    with fc_s2:
+        so_list = ["All Sales Officers"] + sorted([s for s in st.session_state.df_centers["Sales Officer"].unique() if s])
+        sel_so_filt = st.selectbox("Filter by Sales Officer:", so_list, key="t2_so_filt")
+
+    view_df = st.session_state.df_centers.copy()
+    if sel_so_filt != "All Sales Officers":
+        view_df = view_df[view_df["Sales Officer"] == sel_so_filt]
+    if search_txt.strip():
+        q = search_txt.strip().lower()
+        view_df = view_df[view_df.apply(lambda r: r.astype(str).str.lower().str.contains(q, na=False)).any(axis=1)]
+
+    st.caption(f"Showing {len(view_df)} of {len(st.session_state.df_centers)} centers")
+    edited_df = st.data_editor(view_df, num_rows="dynamic", use_container_width=True, key="centers_editor")
+
+    if sel_so_filt == "All Sales Officers" and not search_txt.strip():
+        st.session_state.df_centers = edited_df
+    else:
+        st.session_state.df_centers.update(edited_df)
 
     out_c = io.BytesIO()
-    edited_df.to_excel(out_c, index=False)
+    st.session_state.df_centers.to_excel(out_c, index=False)
     st.download_button("📥 Export Updated Master Excel", data=out_c.getvalue(), file_name="centers_master.xlsx")
 
 
