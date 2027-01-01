@@ -166,12 +166,28 @@ with tab1:
         df["Center_Key"] = df["Loan group customer effective name"].astype(str).str.strip().str.lower()
         df["Status_Clean"] = df["Loan status"].astype(str).str.strip().str.lower()
 
-        col1, col2 = st.columns(2)
+        # Parse Loan grant date if present
+        grant_col = next((c for c in df.columns if "grant date" in c.lower()), None)
+        if grant_col:
+            df["_Grant_DT"] = pd.to_datetime(df[grant_col], errors="coerce")
+            valid_dates = df["_Grant_DT"].dropna()
+        else:
+            df["_Grant_DT"] = pd.NaT
+            valid_dates = pd.Series(dtype="datetime64[ns]")
+
+        col1, col2, col3 = st.columns([1.2, 1.2, 1.3])
         with col1:
             selected_role = st.selectbox("Group By Officer Role / Branch:", ["Sales Officer", "Relation officer", "Senior Account officer", "Branch (Overall)"])
         with col2:
             products = ["All Products"] + sorted([p for p in df["Product type"].unique() if p])
             selected_prod = st.selectbox("Filter Product Type:", products)
+        with col3:
+            if not valid_dates.empty:
+                min_d, max_d = valid_dates.min().date(), valid_dates.max().date()
+                date_range = st.date_input("Filter Loan Grant Date Range:", value=(min_d, max_d), min_value=min_d, max_value=max_d)
+            else:
+                date_range = None
+                st.caption("No Loan grant date column detected")
 
         all_modules = [
             "Active Count", "Active Principal",
@@ -199,6 +215,9 @@ with tab1:
 
         if selected_prod != "All Products":
             merged = merged[merged["Product type"] == selected_prod].copy()
+        if date_range and isinstance(date_range, (tuple, list)) and len(date_range) == 2:
+            start_d, end_d = pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
+            merged = merged[(merged["_Grant_DT"] >= start_d) & (merged["_Grant_DT"] <= end_d)].copy()
 
         valid_df = merged[merged["Status_Clean"].isin({"active", "past due performing", "past due non performing"})].copy()
 
@@ -281,10 +300,58 @@ with tab1:
         buffer = io.BytesIO()
         with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
             summary.to_excel(writer, sheet_name="Officer_Summary", index=False)
-            export_cols = ["Loan branch name", "Loan group customer effective name", "Sales Officer", "Relation officer", "Senior Account officer", "Loan customer customer number", "Loan customer effective name", "Product type", "Loan status", "Past due days", "Loan principal amount", "Loan principal balance"]
+            export_cols = ["Loan branch name", "Loan group customer effective name", "Sales Officer", "Relation officer", "Senior Account officer", "Loan customer customer number", "Loan customer effective name", "Product type", "Loan grant date", "Loan status", "Past due days", "Loan principal amount", "Loan principal balance"]
             merged[[c for c in export_cols if c in merged.columns]].to_excel(writer, sheet_name="Matched_Loan_Details", index=False)
 
         st.download_button("📥 Download Formatted Excel Report", data=buffer.getvalue(), file_name=f"Portfolio_{role_col.replace(' ', '_')}_{selected_prod.replace(' ', '_')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+        # Interactive Visual Charts Section
+        if not summary.empty:
+            st.markdown("---")
+            st.subheader("📈 Visual Portfolio Analytics & Graphs")
+            chart_df = summary[summary[role_col] != "GRAND TOTAL"].copy()
+
+            gc1, gc2 = st.columns(2)
+            with gc1:
+                chart_type = st.selectbox(
+                    "Select Graph Type:",
+                    [
+                        "Bar Chart (Compare Officer / Branch Balances)",
+                        "Stacked Bar Chart (Active vs. Past Due Breakdown)",
+                        "Pie / Donut Share (Portfolio Distribution)",
+                        "Monthly Trend Line (Disbursements by Loan Grant Date)"
+                    ]
+                )
+            with gc2:
+                metric_options = [c for c in ["Total Principal Balance", "Active Principal", "PD Performing Principal", "PD Non-Performing Principal", "Total Clients", "PAR %"] if c in chart_df.columns]
+                selected_metric = st.selectbox("Select Metric to Graph:", metric_options) if metric_options else None
+
+            if chart_type.startswith("Bar Chart") and selected_metric:
+                st.bar_chart(chart_df.set_index(role_col)[selected_metric], color="#1d4ed8")
+
+            elif chart_type.startswith("Stacked Bar"):
+                stack_cols = [c for c in ["Active Principal", "PD Performing Principal", "PD Non-Performing Principal"] if c in chart_df.columns]
+                if stack_cols:
+                    st.bar_chart(chart_df.set_index(role_col)[stack_cols], color=["#10b981", "#f59e0b", "#ef4444"])
+                else:
+                    st.info("Enable Active Principal, PD Performing Principal, or PD Non-Performing Principal in the column selector above to view the stacked breakdown.")
+
+            elif chart_type.startswith("Pie / Donut") and selected_metric:
+                pie_data = chart_df[[role_col, selected_metric]].copy()
+                total_m = pie_data[selected_metric].sum()
+                pie_data["Share (%)"] = (pie_data[selected_metric] / total_m * 100).round(2) if total_m > 0 else 0
+                st.dataframe(pie_data, use_container_width=True, hide_index=True)
+                st.bar_chart(pie_data.set_index(role_col)["Share (%)"], color="#059669")
+
+            elif chart_type.startswith("Monthly Trend"):
+                if "_Grant_DT" in valid_df.columns and valid_df["_Grant_DT"].notna().any():
+                    trend_df = valid_df.dropna(subset=["_Grant_DT"]).copy()
+                    trend_df["Grant Month"] = trend_df["_Grant_DT"].dt.to_period("M").astype(str)
+                    monthly = trend_df.groupby("Grant Month")["Loan principal balance"].sum().reset_index()
+                    st.line_chart(monthly.set_index("Grant Month")["Loan principal balance"], color="#0f2c59")
+                else:
+                    st.warning("No valid 'Loan grant date' values found in the uploaded file to plot a monthly trend.")
 
 with tab2:
     st.subheader("Center & Officer Assignment Master List")
