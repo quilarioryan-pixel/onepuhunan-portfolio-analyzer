@@ -288,6 +288,53 @@ with tab1:
 
 with tab2:
     st.subheader("Center & Officer Assignment Master List")
+
+    with st.expander("✏️ Add or Update a Specific Center (Quick Form)", expanded=True):
+        existing_centers = ["+ Add New Center"] + sorted([c for c in st.session_state.df_centers["Loan group customer effective name"].unique() if c])
+        sel_c = st.selectbox("Select Existing Center to Edit (or Add New):", existing_centers)
+
+        if sel_c != "+ Add New Center":
+            match_row = st.session_state.df_centers[st.session_state.df_centers["Loan group customer effective name"] == sel_c].iloc[0]
+            def_name, def_so, def_time, def_ro, def_sao = match_row["Loan group customer effective name"], match_row["Sales Officer"], match_row["Collection time"], match_row["Relation officer"], match_row["Senior Account officer"]
+        else:
+            def_name, def_so, def_time, def_ro, def_sao = "", "", "", "", ""
+
+        with st.form("center_edit_form", clear_on_submit=False):
+            fc1, fc2 = st.columns(2)
+            with fc1:
+                in_name = st.text_input("Center Name (Loan group customer effective name):", value=def_name)
+                in_time = st.text_input("Collection Time (e.g., 10:00 AM):", value=def_time)
+                in_sao = st.text_input("Senior Account Officer:", value=def_sao)
+            with fc2:
+                in_so = st.text_input("Sales Officer:", value=def_so)
+                in_ro = st.text_input("Relation Officer:", value=def_ro)
+
+            b1, b2 = st.columns([1, 4])
+            with b1:
+                submitted = st.form_submit_button("💾 Save / Update Center", type="primary")
+            with b2:
+                deleted = st.form_submit_button("🗑️ Delete Selected Center")
+
+            if submitted:
+                if not in_name.strip():
+                    st.error("Center Name is required.")
+                else:
+                    clean_time = format_time_12h(in_time)
+                    new_vals = [in_name.strip(), in_so.strip(), clean_time, in_ro.strip(), in_sao.strip()]
+                    mask = st.session_state.df_centers["Loan group customer effective name"].str.lower() == in_name.strip().lower()
+                    if mask.any():
+                        idx = st.session_state.df_centers[mask].index[0]
+                        st.session_state.df_centers.loc[idx] = new_vals
+                        st.success(f"Updated '{in_name.strip()}'! Switch to Tab 1 to see updated totals.")
+                    else:
+                        st.session_state.df_centers = pd.concat([st.session_state.df_centers, pd.DataFrame([new_vals], columns=CENTER_COLS)], ignore_index=True)
+                        st.success(f"Added new center '{in_name.strip()}'!")
+                    st.rerun()
+
+            if deleted and sel_c != "+ Add New Center":
+                st.session_state.df_centers = st.session_state.df_centers[st.session_state.df_centers["Loan group customer effective name"] != sel_c].reset_index(drop=True)
+                st.warning(f"Deleted '{sel_c}'.")
+                st.rerun()
     up_centers = st.file_uploader("Upload Updated Centers (Excel/CSV)", type=["xlsx", "xls", "csv"])
     if up_centers is not None:
         xl = pd.ExcelFile(up_centers) if not up_centers.name.lower().endswith(".csv") else None
