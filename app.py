@@ -137,7 +137,7 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-tab1, tab2, tab3 = st.tabs(["📊 1. Loan Portfolio Analyzer", "🏢 2. Center & Officer Master List", "📈 3. Advanced Analytics & Graphs"])
+tab2, tab1, tab3 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown"])
 with tab1:
     loan_file = st.file_uploader("Upload Loan Listing (CSV or Excel)", type=["csv", "xlsx", "xls"])
     if loan_file is not None:
@@ -398,7 +398,7 @@ with tab2:
                     if mask.any():
                         idx = st.session_state.df_centers[mask].index[0]
                         st.session_state.df_centers.loc[idx] = new_vals
-                        st.success(f"Updated '{in_name.strip()}'! Switch to Tab 1 to see updated totals.")
+                        st.success(f"Updated '{in_name.strip()}'! Switch to Tab 2 to see updated totals.")
                     else:
                         st.session_state.df_centers = pd.concat([st.session_state.df_centers, pd.DataFrame([new_vals], columns=CENTER_COLS)], ignore_index=True)
                         st.success(f"Added new center '{in_name.strip()}'!")
@@ -439,7 +439,7 @@ with tab2:
 with tab3:
     st.subheader("Advanced Grant Date & Portfolio Breakdown")
     if "latest_valid_df" not in st.session_state or st.session_state["latest_valid_df"] is None or st.session_state["latest_valid_df"].empty:
-        st.info("Please upload your Loan Listing file in **Tab 1 (1. Loan Portfolio Analyzer)** first to unlock this breakdown.")
+        st.info("Please upload your Loan Listing file in **Tab 2 (2. Loan Portfolio Analyzer)** first to unlock this breakdown.")
     else:
         adv_df = st.session_state["latest_valid_df"].copy()
 
