@@ -193,8 +193,6 @@ with tab1:
             selected_prod = st.selectbox("Filter Product Type:", products)
 
         valid_periods = sorted([p for p in df["_Grant_Period"].dropna().unique()])
-        selected_ym_labels = []
-        period_map = {}
 
         if valid_periods:
             period_labels = [p.strftime("%b %Y") for p in valid_periods]
@@ -210,18 +208,7 @@ with tab1:
             if p_from > p_to:
                 p_from, p_to = p_to, p_from
 
-            in_range_labels = [p.strftime("%b %Y") for p in valid_periods if p_from <= p <= p_to]
-            range_sig = f"{p_from}_{p_to}_{len(valid_periods)}"
-
-            if st.session_state.get("last_grant_range_sig") != range_sig:
-                st.session_state["last_grant_range_sig"] = range_sig
-                st.session_state["grant_months_multi"] = in_range_labels
-
-            selected_ym_labels = st.multiselect(
-                "Select Grant Months (Auto-Updated by Range):",
-                options=in_range_labels,
-                key="grant_months_multi"
-            )
+            chosen_periods = {p for p in valid_periods if p_from <= p <= p_to}
 
         all_modules = [
             "Active Count", "Active Principal",
@@ -250,8 +237,7 @@ with tab1:
         if selected_prod != "All Products":
             merged = merged[merged["Product type"] == selected_prod].copy()
 
-        if valid_periods and period_map:
-            chosen_periods = {period_map[lbl] for lbl in selected_ym_labels if lbl in period_map}
+        if valid_periods:
             merged = merged[merged["_Grant_Period"].isin(chosen_periods)].copy()
         if date_range and isinstance(date_range, (tuple, list)) and len(date_range) == 2:
             start_d, end_d = pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
