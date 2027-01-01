@@ -9,6 +9,7 @@ st.set_page_config(page_title="OnePuhunan Portfolio Analyzer", page_icon="📊",
 st.markdown("""
 <style>
     .stApp { background-color: #f4f6f9; }
+    label, .stTextInput label { color: #0f172a !important; font-weight: 600 !important; }
     .hero-banner {
         background: linear-gradient(135deg, #0f2c59 0%, #1d4ed8 100%);
         padding: 22px 28px;
@@ -47,22 +48,52 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-APP_PASSWORD = os.environ.get("APP_PASSWORD", "onepuhunan2027")
+import hashlib
+from datetime import datetime
+
+SECRET_MASTER_SALT = os.environ.get("SECRET_MASTER_SALT", "ONEPUHUNAN_BM_SECRET_2027")
+
+def validate_web_code(user_id, code_str):
+    try:
+        clean_id = user_id.strip().upper()
+        parts = code_str.strip().upper().split("-")
+        if not clean_id or len(parts) != 2:
+            return False, "Enter both your User ID and Approval Code (YYYYMMDD-XXXXXXXX)."
+        exp_str, sig = parts[0], parts[1]
+        if len(exp_str) != 8 or not exp_str.isdigit():
+            return False, "Invalid expiration date in Approval Code."
+        expected_sig = hashlib.sha256(f"{clean_id}:{exp_str}:{SECRET_MASTER_SALT}".encode()).hexdigest().upper()[:8]
+        if sig != expected_sig:
+            return False, "Approval Code does not match this User ID."
+        exp_dt = datetime.strptime(exp_str, "%Y%m%d")
+        today_dt = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        if today_dt > exp_dt:
+            return False, f"This Approval Code expired on {exp_dt.strftime('%b %d, %Y')}. Request a 3-month renewal."
+        return True, exp_dt.strftime("%b %d, %Y")
+    except Exception:
+        return False, "Invalid Approval Code format."
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
+    st.session_state.valid_until = ""
+    st.session_state.user_id = ""
 
 if not st.session_state.authenticated:
-    st.markdown('<div class="hero-banner"><h1>OnePuhunan Portfolio Analyzer</h1><p>Secure Branch Access Portal</p></div>', unsafe_allow_html=True)
-    col_l, _ = st.columns([1, 2])
+    st.markdown('<div class="hero-banner"><h1>OnePuhunan Portfolio Analyzer</h1><p>3-Month Authorized Branch Access Portal</p></div>', unsafe_allow_html=True)
+    st.info("First-time users or expired accounts: Ask your Branch Manager for a 3-month (90-day) Approval Code for your User ID.")
+    col_l, _ = st.columns([1.2, 2])
     with col_l:
-        pwd = st.text_input("Enter Branch Access Password:", type="password")
-        if st.button("Login", type="primary"):
-            if pwd == APP_PASSWORD:
+        uid = st.text_input("User ID / Branch Name (e.g., BUTUAN-01):", placeholder="Enter your assigned User ID")
+        acode = st.text_input("3-Month Approval Code:", placeholder="YYYYMMDD-XXXXXXXX", type="password")
+        if st.button("Verify & Access Portal", type="primary"):
+            ok, msg = validate_web_code(uid, acode)
+            if ok:
                 st.session_state.authenticated = True
+                st.session_state.valid_until = msg
+                st.session_state.user_id = uid.strip().upper()
                 st.rerun()
             else:
-                st.error("Incorrect password.")
+                st.error(msg)
     st.stop()
 
 MASTER_FILE = "centers_master.xlsx"
@@ -99,10 +130,10 @@ if "df_centers" not in st.session_state:
     else:
         st.session_state.df_centers = pd.DataFrame(columns=CENTER_COLS)
 
-st.markdown("""
+st.markdown(f"""
 <div class="hero-banner">
     <h1>OnePuhunan — Center Manager & Loan Portfolio Analyzer</h1>
-    <p>Executive Portfolio Breakdown • Officer & Branch PAR Monitoring • Automated HTL Classification</p>
+    <p>Authorized User: <b>{st.session_state.user_id}</b> • Valid Until: <b>{st.session_state.valid_until}</b></p>
 </div>
 """, unsafe_allow_html=True)
 
