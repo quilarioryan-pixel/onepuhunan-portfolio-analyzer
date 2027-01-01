@@ -3,7 +3,7 @@ import pandas as pd
 import io
 import os
 
-st.set_page_config(page_title="OnePuhunan Portfolio Analyzer", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Python Data Analyzer", page_icon="📊", layout="wide")
 
 # Custom CSS Theme (Executive Navy, Emerald & Slate)
 st.markdown("""
@@ -79,7 +79,7 @@ if "authenticated" not in st.session_state:
     st.session_state.user_id = ""
 
 if not st.session_state.authenticated:
-    st.markdown('<div class="hero-banner"><h1>OnePuhunan Portfolio Analyzer</h1><p>Authorized Access Portal • Subscription Plans: 1-MONTH: PHP 150 | 3-MONTHS: PHP 400 | 5-MONTHS: PHP 600</p></div>', unsafe_allow_html=True)
+    st.markdown('<div class="hero-banner"><h1>Python Data Analyzer <svg width="32" height="32" viewBox="0 0 110 110" style="vertical-align: middle; margin-left: 10px;"><path fill="#3776ab" d="M54.5 5C30.4 5 32 15.4 32 15.4v10.8h23v3.2H22.8S7 27.6 7 52.3c0 24.7 13.8 23.8 13.8 23.8h8.2V64.6s-.4-13.8 13.6-13.8h23.4s13.1.2 13.1-12.7V17.7S81 5 54.5 5zm-13 7.5c2.4 0 4.3 1.9 4.3 4.3s-1.9 4.3-4.3 4.3-4.3-1.9-4.3-4.3 1.9-4.3 4.3-4.3z"/><path fill="#ffd43b" d="M55.5 105c24.1 0 22.5-10.4 22.5-10.4V83.8H55v-3.2h32.2s15.8 1.8 15.8-22.9c0-24.7-13.8-23.8-13.8-23.8H81v11.5s.4 13.8-13.6 13.8H44s-13.1-.2-13.1 12.7v20.4S29 105 55.5 105zm13-7.5c-2.4 0-4.3-1.9-4.3-4.3s1.9-4.3 4.3-4.3 4.3 1.9 4.3 4.3-1.9 4.3-4.3 4.3z"/></svg></h1><p>Authorized Access Portal • Subscription Plans: 1-MONTH: PHP 150 | 3-MONTHS: PHP 400 | 5-MONTHS: PHP 600</p></div>', unsafe_allow_html=True)
     st.info("First-time users or expired accounts — Choose an Access Plan and request your Approval Code: **1-MONTH: PHP 150** | **3-MONTHS: PHP 400** | **5-MONTHS: PHP 600**")
     col_l, _ = st.columns([1.2, 2])
     with col_l:
@@ -132,7 +132,7 @@ if "df_centers" not in st.session_state:
 
 st.markdown(f"""
 <div class="hero-banner">
-    <h1>OnePuhunan — Center Manager & Loan Portfolio Analyzer</h1>
+    <h1>Python Data Analyzer <svg width="32" height="32" viewBox="0 0 110 110" style="vertical-align: middle; margin-left: 10px;"><path fill="#3776ab" d="M54.5 5C30.4 5 32 15.4 32 15.4v10.8h23v3.2H22.8S7 27.6 7 52.3c0 24.7 13.8 23.8 13.8 23.8h8.2V64.6s-.4-13.8 13.6-13.8h23.4s13.1.2 13.1-12.7V17.7S81 5 54.5 5zm-13 7.5c2.4 0 4.3 1.9 4.3 4.3s-1.9 4.3-4.3 4.3-4.3-1.9-4.3-4.3 1.9-4.3 4.3-4.3z"/><path fill="#ffd43b" d="M55.5 105c24.1 0 22.5-10.4 22.5-10.4V83.8H55v-3.2h32.2s15.8 1.8 15.8-22.9c0-24.7-13.8-23.8-13.8-23.8H81v11.5s.4 13.8-13.6 13.8H44s-13.1-.2-13.1 12.7v20.4S29 105 55.5 105zm13-7.5c-2.4 0-4.3-1.9-4.3-4.3s1.9-4.3 4.3-4.3 4.3 1.9 4.3 4.3-1.9 4.3-4.3 4.3z"/></svg></h1>
     <p>Authorized User: <b>{st.session_state.user_id}</b> • Valid Until: <b>{st.session_state.valid_until}</b></p>
 </div>
 """, unsafe_allow_html=True)
