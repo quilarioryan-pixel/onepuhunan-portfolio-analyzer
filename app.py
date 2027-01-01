@@ -79,12 +79,12 @@ if "authenticated" not in st.session_state:
     st.session_state.user_id = ""
 
 if not st.session_state.authenticated:
-    st.markdown('<div class="hero-banner"><h1>OnePuhunan Portfolio Analyzer</h1><p>3-Month Authorized Branch Access Portal</p></div>', unsafe_allow_html=True)
-    st.info("First-time users or expired accounts: Ask your Branch Manager for a 3-month (90-day) Approval Code for your User ID.")
+    st.markdown('<div class="hero-banner"><h1>OnePuhunan Portfolio Analyzer</h1><p>Authorized Access Portal • Subscription Plans: 1-MONTH: PHP 150 | 3-MONTHS: PHP 400 | 5-MONTHS: PHP 600</p></div>', unsafe_allow_html=True)
+    st.info("First-time users or expired accounts — Choose an Access Plan and request your Approval Code: **1-MONTH: PHP 150** | **3-MONTHS: PHP 400** | **5-MONTHS: PHP 600**")
     col_l, _ = st.columns([1.2, 2])
     with col_l:
         uid = st.text_input("User ID / Branch Name (e.g., BUTUAN-01):", placeholder="Enter your assigned User ID")
-        acode = st.text_input("3-Month Approval Code:", placeholder="YYYYMMDD-XXXXXXXX", type="password")
+        acode = st.text_input("Approval Code:", placeholder="YYYYMMDD-XXXXXXXX", type="password")
         if st.button("Verify & Access Portal", type="primary"):
             ok, msg = validate_web_code(uid, acode)
             if ok:
