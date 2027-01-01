@@ -137,7 +137,7 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-tab1, tab2 = st.tabs(["📊 1. Loan Portfolio Analyzer", "🏢 2. Center & Officer Master List"])
+tab1, tab2, tab3 = st.tabs(["📊 1. Loan Portfolio Analyzer", "🏢 2. Center & Officer Master List", "📈 3. Advanced Analytics & Graphs"])
 with tab1:
     loan_file = st.file_uploader("Upload Loan Listing (CSV or Excel)", type=["csv", "xlsx", "xls"])
     if loan_file is not None:
@@ -225,6 +225,7 @@ with tab1:
 
 
         valid_df = merged[merged["Status_Clean"].isin({"active", "past due performing", "past due non performing"})].copy()
+        st.session_state["latest_valid_df"] = valid_df
 
         act_all = valid_df[valid_df["Status_Clean"] == "active"]
         pdp_all = valid_df[valid_df["Status_Clean"] == "past due performing"]
@@ -433,3 +434,115 @@ with tab2:
     out_c = io.BytesIO()
     edited_df.to_excel(out_c, index=False)
     st.download_button("📥 Export Updated Master Excel", data=out_c.getvalue(), file_name="centers_master.xlsx")
+
+
+with tab3:
+    st.subheader("Advanced Analytics, Grant Trends & Visual Charts")
+    if "latest_valid_df" not in st.session_state or st.session_state["latest_valid_df"] is None or st.session_state["latest_valid_df"].empty:
+        st.info("👆 Please upload your Loan Listing file in **Tab 1 (1. Loan Portfolio Analyzer)** first to unlock charts and grant date analytics.")
+    else:
+        adv_df = st.session_state["latest_valid_df"].copy()
+
+        # Parse Grant Date cleanly inside Tab 3 only
+        grant_col = next((c for c in adv_df.columns if "grant" in c.lower() or "disbursement date" in c.lower()), None)
+        if grant_col:
+            adv_df["_Grant_Dt"] = pd.to_datetime(adv_df[grant_col], errors="coerce")
+            adv_df["Grant Month"] = adv_df["_Grant_Dt"].dt.strftime("%Y-%m").fillna("Unknown")
+        else:
+            adv_df["Grant Month"] = "All Dates"
+
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            group_dim = st.selectbox(
+                "Analyze & Group By:",
+                ["Grant Month", "Product type", "Sales Officer", "Relation officer", "Senior Account officer", "Loan group customer effective name"],
+                key="t3_group"
+            )
+        with c2:
+            chart_type = st.selectbox(
+                "Select Graph Type:",
+                ["Bar Chart", "Line Trend Chart", "Pie / Distribution Chart", "Horizontal Bar Chart"],
+                key="t3_chart"
+            )
+        with c3:
+            metric_choice = st.selectbox(
+                "Metric to Visualize:",
+                ["Total Principal Balance", "Active Principal", "Past Due Principal (PDP + PDNP)", "Total Clients", "PAR %"],
+                key="t3_metric"
+            )
+
+        # Optional Grant Month range filter inside Tab 3
+        months_avail = sorted([m for m in adv_df["Grant Month"].unique() if m not in ("Unknown", "All Dates")])
+        if months_avail:
+            mc1, mc2 = st.columns(2)
+            with mc1:
+                m_start = st.selectbox("Filter Grant From (YYYY-MM):", months_avail, index=0, key="t3_mstart")
+            with mc2:
+                m_end = st.selectbox("Filter Grant To (YYYY-MM):", months_avail, index=len(months_avail) - 1, key="t3_mend")
+            if m_start <= m_end:
+                adv_df = adv_df[(adv_df["Grant Month"] >= m_start) & (adv_df["Grant Month"] <= m_end)].copy()
+
+        # Build aggregated table for Tab 3
+        adv_df[group_dim] = adv_df[group_dim].fillna("").astype(str).str.strip()
+        adv_df.loc[adv_df[group_dim] == "", group_dim] = "UNASSIGNED"
+
+        t3_rows = []
+        for grp in sorted(adv_df[group_dim].unique()):
+            sub = adv_df[adv_df[group_dim] == grp]
+            act = sub[sub["Status_Clean"] == "active"]
+            pd_sub = sub[sub["Status_Clean"].isin({"past due performing", "past due non performing"})]
+            tot_b = sub["Loan principal balance"].sum()
+            pd_b = pd_sub["Loan principal balance"].sum()
+            par_v = (pd_b / tot_b * 100) if tot_b > 0 else 0.0
+            t3_rows.append({
+                group_dim: grp,
+                "Total Clients": len(sub),
+                "Active Principal": round(act["Loan principal balance"].sum(), 2),
+                "Past Due Principal (PDP + PDNP)": round(pd_b, 2),
+                "Total Principal Balance": round(tot_b, 2),
+                "PAR %": round(par_v, 2)
+            })
+
+        t3_df = pd.DataFrame(t3_rows)
+        if not t3_df.empty:
+            st.markdown(f"#### {metric_choice} by {group_dim}")
+            chart_plot_df = t3_df.set_index(group_dim)[[metric_choice]]
+
+            if chart_type == "Bar Chart":
+                st.bar_chart(chart_plot_df, color="#1d4ed8")
+            elif chart_type == "Line Trend Chart":
+                st.line_chart(chart_plot_df, color="#059669")
+            elif chart_type == "Horizontal Bar Chart":
+                st.bar_chart(chart_plot_df, horizontal=True, color="#0f2c59")
+            elif chart_type == "Pie / Distribution Chart":
+                import matplotlib.pyplot as plt
+                pos = t3_df[t3_df[metric_choice] > 0]
+                if not pos.empty:
+                    fig, ax = plt.subplots(figsize=(6, 4))
+                    ax.pie(pos[metric_choice], labels=pos[group_dim], autopct="%1.1f%%", startangle=140)
+                    ax.axis("equal")
+                    st.pyplot(fig)
+
+            st.markdown("#### Detailed Tabulated Breakdown")
+            st.dataframe(
+                t3_df.style.format({
+                    "Total Clients": "{:,}",
+                    "Active Principal": "₱ {:,.2f}",
+                    "Past Due Principal (PDP + PDNP)": "₱ {:,.2f}",
+                    "Total Principal Balance": "₱ {:,.2f}",
+                    "PAR %": "{:.2f}%"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
+
+            buf3 = io.BytesIO()
+            with pd.ExcelWriter(buf3, engine="openpyxl") as writer:
+                t3_df.to_excel(writer, sheet_name="Advanced_Analytics", index=False)
+            st.download_button(
+                label="📥 Download Tab 3 Analytics Excel",
+                data=buf3.getvalue(),
+                file_name=f"Analytics_By_{group_dim.replace(' ', '_')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="t3_dl"
+            )
