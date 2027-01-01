@@ -192,23 +192,7 @@ with tab1:
             products = ["All Products"] + sorted([p for p in df["Product type"].unique() if p])
             selected_prod = st.selectbox("Filter Product Type:", products)
 
-        valid_periods = sorted([p for p in df["_Grant_Period"].dropna().unique()])
 
-        if valid_periods:
-            period_labels = [p.strftime("%b %Y") for p in valid_periods]
-            period_map = dict(zip(period_labels, valid_periods))
-
-            dc1, dc2 = st.columns(2)
-            with dc1:
-                from_label = st.selectbox("Grant Date From (Month & Year):", period_labels, index=0)
-            with dc2:
-                to_label = st.selectbox("Grant Date To (Month & Year):", period_labels, index=len(period_labels) - 1)
-
-            p_from, p_to = period_map[from_label], period_map[to_label]
-            if p_from > p_to:
-                p_from, p_to = p_to, p_from
-
-            chosen_periods = {p for p in valid_periods if p_from <= p <= p_to}
 
         all_modules = [
             "Active Count", "Active Principal",
@@ -237,11 +221,8 @@ with tab1:
         if selected_prod != "All Products":
             merged = merged[merged["Product type"] == selected_prod].copy()
 
-        if valid_periods:
-            merged = merged[merged["_Grant_Period"].isin(chosen_periods)].copy()
-        if date_range and isinstance(date_range, (tuple, list)) and len(date_range) == 2:
-            start_d, end_d = pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
-            merged = merged[(merged["_Grant_DT"] >= start_d) & (merged["_Grant_DT"] <= end_d)].copy()
+
+
 
         valid_df = merged[merged["Status_Clean"].isin({"active", "past due performing", "past due non performing"})].copy()
 
