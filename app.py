@@ -315,50 +315,6 @@ with tab1:
         # Interactive Visual Charts Section
         if not summary.empty:
             st.markdown("---")
-            st.subheader("📈 Visual Portfolio Analytics & Graphs")
-            chart_df = summary[summary[role_col] != "GRAND TOTAL"].copy()
-
-            gc1, gc2 = st.columns(2)
-            with gc1:
-                chart_type = st.selectbox(
-                    "Select Graph Type:",
-                    [
-                        "Bar Chart (Compare Officer / Branch Balances)",
-                        "Stacked Bar Chart (Active vs. Past Due Breakdown)",
-                        "Pie / Donut Share (Portfolio Distribution)",
-                        "Monthly Trend Line (Disbursements by Loan Grant Date)"
-                    ]
-                )
-            with gc2:
-                metric_options = [c for c in ["Total Principal Balance", "Active Principal", "PD Performing Principal", "PD Non-Performing Principal", "Total Clients", "PAR %"] if c in chart_df.columns]
-                selected_metric = st.selectbox("Select Metric to Graph:", metric_options) if metric_options else None
-
-            if chart_type.startswith("Bar Chart") and selected_metric:
-                st.bar_chart(chart_df.set_index(role_col)[selected_metric], color="#1d4ed8")
-
-            elif chart_type.startswith("Stacked Bar"):
-                stack_cols = [c for c in ["Active Principal", "PD Performing Principal", "PD Non-Performing Principal"] if c in chart_df.columns]
-                if stack_cols:
-                    st.bar_chart(chart_df.set_index(role_col)[stack_cols], color=["#10b981", "#f59e0b", "#ef4444"])
-                else:
-                    st.info("Enable Active Principal, PD Performing Principal, or PD Non-Performing Principal in the column selector above to view the stacked breakdown.")
-
-            elif chart_type.startswith("Pie / Donut") and selected_metric:
-                pie_data = chart_df[[role_col, selected_metric]].copy()
-                total_m = pie_data[selected_metric].sum()
-                pie_data["Share (%)"] = (pie_data[selected_metric] / total_m * 100).round(2) if total_m > 0 else 0
-                st.dataframe(pie_data, use_container_width=True, hide_index=True)
-                st.bar_chart(pie_data.set_index(role_col)["Share (%)"], color="#059669")
-
-            elif chart_type.startswith("Monthly Trend"):
-                if "_Grant_DT" in valid_df.columns and valid_df["_Grant_DT"].notna().any():
-                    trend_df = valid_df.dropna(subset=["_Grant_DT"]).copy()
-                    trend_df["Grant Month"] = trend_df["_Grant_DT"].dt.to_period("M").astype(str)
-                    monthly = trend_df.groupby("Grant Month")["Loan principal balance"].sum().reset_index()
-                    st.line_chart(monthly.set_index("Grant Month")["Loan principal balance"], color="#0f2c59")
-                else:
-                    st.warning("No valid 'Loan grant date' values found in the uploaded file to plot a monthly trend.")
-
 with tab2:
     st.subheader("Center & Officer Assignment Master List")
 
