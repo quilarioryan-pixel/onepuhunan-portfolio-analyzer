@@ -25,6 +25,13 @@ if "ao_auth" not in st.session_state:
     st.session_state.ao_banner = ""
 
 st.markdown("""
+<div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:5px solid #1d4ed8; padding:12px 16px; border-radius:8px; margin-bottom:14px;">
+    <div style="font-weight:700; color:#0f172a; font-size:15px; margin-bottom:4px;">💳 PY-AO Tool Subscription Plans</div>
+    <div style="color:#334155; font-size:14px;">
+        • <b>5 Months - PHP 200 (150 Days)</b><br>
+        • <b>10 Months - PHP 300 (300 Days)</b>
+    </div>
+</div>
 <div style="background: linear-gradient(135deg, #0f2c59 0%, #1d4ed8 100%); padding: 16px 20px; border-radius: 12px; color: white; margin-bottom: 16px;">
     <h2 style="margin:0; font-size:22px;">📱 PY-AO Tool</h2>
     <p style="margin:4px 0 0 0; font-size:13px; color:#dbeafe;">Loan & DBR Calculator • Bulk SMS Number Cleaner</p>
@@ -32,12 +39,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 if not st.session_state.ao_auth:
-    st.markdown("""
-    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:5px solid #1d4ed8; padding:12px 16px; border-radius:8px; margin-bottom:14px;">
-        <div style="font-weight:700; color:#0f172a; font-size:15px; margin-bottom:4px;">💳 Access Subscription Plans</div>
-        <div style="color:#334155; font-size:14px;">• <b>5-Month Access:</b> PHP 200 &nbsp;&nbsp;|&nbsp;&nbsp; • <b>10-Month Access:</b> PHP 300</div>
-    </div>
-    """, unsafe_allow_html=True)
     uid_in = st.text_input("User ID / Branch Name:", placeholder="e.g. RYAN")
     code_in = st.text_input("Approval Code:", placeholder="YYYYMMDD-XXXXXXXX")
     if st.button("Unlock PY-AO Tool", type="primary", use_container_width=True):
