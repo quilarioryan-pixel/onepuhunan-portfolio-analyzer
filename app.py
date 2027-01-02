@@ -665,6 +665,9 @@ with tab4:
                 key="t4_zip_dl"
             )
 
+        if not filtered_files:
+            st.info(f"No Excel reports saved inside '{sel_folder}' yet.")
+            st.stop()
         file_map = {f"[{disp_f}] {fn}": (disp_f, fn, full_p) for disp_f, fn, full_p in filtered_files}
         chosen_label = st.selectbox("Select Stored Excel File:", list(file_map.keys()), key="t4_select")
         chosen_folder, chosen_fn, chosen_path = file_map[chosen_label]
