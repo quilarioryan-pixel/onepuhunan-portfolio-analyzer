@@ -181,7 +181,25 @@ if st.button("🔒 Logout", key="btn_app_logout"):
 
 tab2, tab1, tab3 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown"])
 with tab1:
+    SAVED_LOAN_FILE = "saved_loan_listing.bin"
+    SAVED_LOAN_META = "saved_loan_meta.txt"
+    
     loan_file = st.file_uploader("Upload Loan Listing (CSV or Excel)", type=["csv", "xlsx", "xls"])
+    if loan_file is not None:
+        with open(SAVED_LOAN_FILE, "wb") as f_out:
+            f_out.write(loan_file.getvalue())
+        with open(SAVED_LOAN_META, "w", encoding="utf-8") as f_meta:
+            f_meta.write(f"{loan_file.name}|{datetime.now().strftime('%b %d, %Y %I:%M %p')}")
+    elif os.path.exists(SAVED_LOAN_FILE):
+        import io
+        loan_file = io.BytesIO(open(SAVED_LOAN_FILE, "rb").read())
+        if os.path.exists(SAVED_LOAN_META):
+            parts = open(SAVED_LOAN_META, "r", encoding="utf-8").read().split("|")
+            loan_file.name = parts[0]
+            if len(parts) > 1:
+                st.caption(f"Saved Loan Listing: **{parts[0]}** (Uploaded: {parts[1]})")
+        else:
+            loan_file.name = "saved_loan_listing.xlsx"
     if loan_file is not None:
         raw_preview = pd.read_csv(loan_file, header=None, nrows=25, keep_default_na=False) if loan_file.name.lower().endswith(".csv") else pd.read_excel(loan_file, header=None, nrows=25, keep_default_na=False)
         loan_file.seek(0)
