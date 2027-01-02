@@ -69,6 +69,7 @@ def validate_web_code(user_id, code_str):
         today_dt = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
         if today_dt > exp_dt:
             return False, f"This Approval Code expired on {exp_dt.strftime('%b %d, %Y')}. Request a 3-month renewal."
+        st.session_state["exp_dt_obj"] = exp_dt.date()
         return True, exp_dt.strftime("%b %d, %Y")
     except Exception:
         return False, "Invalid Approval Code format."
@@ -136,6 +137,41 @@ st.markdown(f"""
     <p>Authorized User: <b>{st.session_state.user_id}</b> • Valid Until: <b>{st.session_state.valid_until}</b></p>
 </div>
 """, unsafe_allow_html=True)
+
+if "exp_dt_obj" in st.session_state and not st.session_state.get("dismiss_exp_warn", False):
+    rem_days = (st.session_state["exp_dt_obj"] - datetime.now().date()).days
+    if 0 <= rem_days <= 5:
+        day_txt = "TODAY" if rem_days == 0 else f"in {rem_days} day(s)"
+        st.warning(f"⚠️ **Access Expiration Notice:** Your license for **{st.session_state.user_id}** expires **{day_txt}** ({st.session_state.valid_until}). Would you like to renew now?")
+        rc1, rc2, _ = st.columns([1.2, 1.2, 3])
+        with rc1:
+            if st.button("🔄 Renew Now", type="primary", key="btn_renew_now"):
+                st.session_state["show_renew_box"] = True
+        with rc2:
+            if st.button("Not Now (Remind Later)", key="btn_renew_later"):
+                st.session_state["dismiss_exp_warn"] = True
+                st.rerun()
+
+        if st.session_state.get("show_renew_box", False):
+            with st.container(border=True):
+                st.markdown("**Renew Subscription:** Send your User ID to your Manager (**1-MONTH: PHP 150** | **3-MONTHS: PHP 400** | **5-MONTHS: PHP 600**) and enter your new code below:")
+                new_rc = st.text_input("New Approval Code:", placeholder="YYYYMMDD-XXXXXXXX", key="inp_renew_code")
+                rb1, rb2, _ = st.columns([1.2, 1.2, 3])
+                with rb1:
+                    if st.button("✅ Activate Renewal", type="primary", key="btn_act_renew"):
+                        ok_r, msg_r = validate_web_code(st.session_state.user_id, new_rc)
+                        if ok_r:
+                            st.session_state.valid_until = msg_r
+                            st.session_state["show_renew_box"] = False
+                            st.session_state["dismiss_exp_warn"] = False
+                            st.success(f"Renewed! Valid until {msg_r}")
+                            st.rerun()
+                        else:
+                            st.error(msg_r)
+                with rb2:
+                    if st.button("Cancel", key="btn_cancel_renew"):
+                        st.session_state["show_renew_box"] = False
+                        st.rerun()
 
 tab2, tab1, tab3 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown"])
 with tab1:
