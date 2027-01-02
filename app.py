@@ -3,6 +3,17 @@ import pandas as pd
 import io
 import os
 
+@st.cache_data(show_spinner=False)
+def cached_read_excel_path(path, mtime):
+    return pd.read_excel(path)
+
+@st.cache_data(show_spinner=False)
+def cached_read_loan_bytes(file_bytes, file_name):
+    import io as _io
+    if file_name.lower().endswith(".csv"):
+        return pd.read_csv(_io.BytesIO(file_bytes))
+    return pd.read_excel(_io.BytesIO(file_bytes))
+
 st.set_page_config(page_title="Python Data Analyzer", page_icon="📊", layout="wide")
 
 # Custom CSS Theme (Executive Navy, Emerald & Slate)
@@ -138,7 +149,7 @@ def format_time_12h(val):
 
 if "df_centers" not in st.session_state:
     if os.path.exists(MASTER_FILE):
-        df_c = pd.read_excel(MASTER_FILE).fillna("")
+        df_c = cached_read_excel_path(MASTER_FILE, os.path.getmtime(MASTER_FILE)).fillna("")
         for col in CENTER_COLS:
             if col not in df_c.columns:
                 df_c[col] = ""
@@ -654,19 +665,22 @@ with tab4:
         filtered_files = [x for x in all_excel_files if sel_folder == "All Folders" or x[0] == sel_folder]
 
         with f_col2:
-            import zipfile
-            zip_buf = io.BytesIO()
-            with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for disp_f, fn, full_p in filtered_files:
-                    zf.write(full_p, arcname=os.path.join(disp_f, fn))
             st.write("")
-            st.download_button(
-                f"Download Folder as ZIP ({len(filtered_files)} files)",
-                data=zip_buf.getvalue(),
-                file_name=f"Stored_Reports_{sel_folder}.zip",
-                mime="application/zip",
-                key="t4_zip_dl"
-            )
+            if st.button(f"Prepare Folder ZIP ({len(filtered_files)} files)", key="t4_prep_zip"):
+                import zipfile
+                zip_buf = io.BytesIO()
+                with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for disp_f, fn, full_p in filtered_files:
+                        zf.write(full_p, arcname=os.path.join(disp_f, fn))
+                st.session_state["t4_ready_zip"] = (sel_folder, zip_buf.getvalue())
+            if "t4_ready_zip" in st.session_state and st.session_state["t4_ready_zip"][0] == sel_folder:
+                st.download_button(
+                    "Click to Download ZIP",
+                    data=st.session_state["t4_ready_zip"][1],
+                    file_name=f"Stored_Reports_{sel_folder}.zip",
+                    mime="application/zip",
+                    key="t4_zip_dl"
+                )
 
         if not filtered_files:
             st.info(f"No Excel reports saved inside '{sel_folder}' yet.")
@@ -716,7 +730,7 @@ with tab4:
                         os.remove(del_p)
                 st.rerun()
 
-        chosen_df = pd.read_excel(chosen_path)
+        chosen_df = cached_read_excel_path(chosen_path, os.path.getmtime(chosen_path))
         st.dataframe(chosen_df, use_container_width=True, hide_index=True)
 
         c1, c2 = st.columns([2, 1])
