@@ -41,6 +41,10 @@ if not st.session_state.kg_auth:
             st.error("Incorrect Manager Password.")
     st.stop()
 
+if st.button("🔒 Logout", key="btn_kg_logout"):
+    st.session_state.kg_auth = False
+    st.rerun()
+
 t_gen, t_chk, t_log = st.tabs(["🔑 Generate Code", "🔍 Verify Code Status", "📋 Issued Log & Excel"])
 
 with t_gen:
