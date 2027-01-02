@@ -670,6 +670,9 @@ with tab4:
             st.stop()
         file_map = {f"[{disp_f}] {fn}": (disp_f, fn, full_p) for disp_f, fn, full_p in filtered_files}
         chosen_label = st.selectbox("Select Stored Excel File:", list(file_map.keys()), key="t4_select")
+        if not chosen_label or chosen_label not in file_map:
+            st.info("Select a stored Excel file from the dropdown above (or save a new report in Tab 2).")
+            st.stop()
         chosen_folder, chosen_fn, chosen_path = file_map[chosen_label]
 
         # --- File Management Expander (Rename / Move / Bulk Delete) ---
