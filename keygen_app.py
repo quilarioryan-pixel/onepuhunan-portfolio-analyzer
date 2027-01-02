@@ -12,11 +12,16 @@ SECRET_MASTER_SALT = os.environ.get("SECRET_MASTER_SALT", "ONEPUHUNAN_BM_SECRET_
 ANALYZER_URL = "https://streamlit.app"
 AO_TOOL_URL = "https://streamlit.app"
 
-DURATION_OPTIONS = {
+ANALYZER_PLANS = {
     "2 Weeks (14 Days)": (14, 0),
     "1 Month - PHP 150 (30 Days)": (30, 150),
     "3 Months - PHP 400 (90 Days)": (90, 400),
     "5 Months - PHP 600 (150 Days)": (150, 600),
+    "Custom Expiration Date": (0, 0),
+}
+
+AO_TOOL_PLANS = {
+    "2 Weeks (14 Days)": (14, 0),
     "5 Months - PHP 200 (150 Days)": (150, 200),
     "10 Months - PHP 300 (300 Days)": (300, 300),
     "Custom Expiration Date": (0, 0),
@@ -55,9 +60,9 @@ t_gen, t_ao, t_chk, t_log = st.tabs([
     "📋 Issued Log & Excel"
 ])
 
-def render_generator_ui(app_label, target_url, key_prefix):
+def render_generator_ui(app_label, target_url, plans_dict, key_prefix):
     user_id = st.text_input("User ID / Branch Name (e.g., BUTUAN-01):", value="BUTUAN-01", key=f"{key_prefix}_uid").strip().upper()
-    plan = st.selectbox("Select Access Plan / Duration:", list(DURATION_OPTIONS.keys()), key=f"{key_prefix}_plan")
+    plan = st.selectbox("Select Access Plan / Duration:", list(plans_dict.keys()), key=f"{key_prefix}_plan")
 
     custom_price = 0
     if plan == "Custom Expiration Date":
@@ -69,7 +74,7 @@ def render_generator_ui(app_label, target_url, key_prefix):
         exp_dt = datetime.combine(custom_dt, datetime.min.time())
         days_valid = (exp_dt.date() - datetime.now().date()).days
     else:
-        days_valid, custom_price = DURATION_OPTIONS[plan]
+        days_valid, custom_price = plans_dict[plan]
         exp_dt = datetime.now() + timedelta(days=days_valid)
 
     if st.button(f"Generate {app_label} Code", type="primary", use_container_width=True, key=f"{key_prefix}_btn"):
@@ -107,10 +112,10 @@ def render_generator_ui(app_label, target_url, key_prefix):
             st.code(invite_msg, language="text")
 
 with t_gen:
-    render_generator_ui("Python Data Analyzer", ANALYZER_URL, "da")
+    render_generator_ui("Python Data Analyzer", ANALYZER_URL, ANALYZER_PLANS, "da")
 
 with t_ao:
-    render_generator_ui("PY-AO Tool (Calculator & Bulk SMS)", AO_TOOL_URL, "ao")
+    render_generator_ui("PY-AO Tool (Calculator & Bulk SMS)", AO_TOOL_URL, AO_TOOL_PLANS, "ao")
 
 with t_chk:
     st.subheader("Check Existing Code Status")
