@@ -173,6 +173,12 @@ if "exp_dt_obj" in st.session_state and not st.session_state.get("dismiss_exp_wa
                         st.session_state["show_renew_box"] = False
                         st.rerun()
 
+if st.button("🔒 Logout", key="btn_app_logout"):
+    st.session_state.authenticated = False
+    st.session_state.user_id = ""
+    st.session_state.valid_until = ""
+    st.rerun()
+
 tab2, tab1, tab3 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown"])
 with tab1:
     loan_file = st.file_uploader("Upload Loan Listing (CSV or Excel)", type=["csv", "xlsx", "xls"])
