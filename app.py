@@ -1,4 +1,4 @@
-﻿import streamlit as st
+import streamlit as st
 import pandas as pd
 import io
 import os
@@ -91,7 +91,24 @@ if not st.session_state.authenticated:
             if ok:
                 st.session_state.authenticated = True
                 st.session_state.valid_until = msg
-                st.session_state.user_id = uid.strip().upper()
+                clean_uid = uid.strip().upper()
+                st.session_state.user_id = clean_uid
+                import json
+                login_log_file = 'user_login_history.json'
+                seen_users = []
+                if os.path.exists(login_log_file):
+                    try:
+                        with open(login_log_file, 'r', encoding='utf-8') as lf:
+                            seen_users = json.load(lf)
+                    except Exception:
+                        seen_users = []
+                if clean_uid not in seen_users:
+                    st.session_state.welcome_msg = 'Hello! Welcome to Python Data Analyzer. I\'m glad to help you.'
+                    seen_users.append(clean_uid)
+                    with open(login_log_file, 'w', encoding='utf-8') as lf:
+                        json.dump(seen_users, lf)
+                else:
+                    st.session_state.welcome_msg = 'Hi! Nice to see you again.'
                 st.rerun()
             else:
                 st.error(msg)
@@ -178,6 +195,9 @@ if st.button("🔒 Logout", key="btn_app_logout"):
     st.session_state.user_id = ""
     st.session_state.valid_until = ""
     st.rerun()
+
+if 'welcome_msg' in st.session_state:
+    st.success(st.session_state.welcome_msg)
 
 tab2, tab1, tab3, tab4 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown", "4. Saved Tab 2 Reports"])
 with tab1:
@@ -605,7 +625,6 @@ with tab4:
     SAVED_T2_DIR = "saved_tab2_reports"
     os.makedirs(SAVED_T2_DIR, exist_ok=True)
 
-    # Scan all subfolders for .xlsx files
     all_excel_files = []
     folders = ["All Folders"]
     for root, dirs, files in os.walk(SAVED_T2_DIR):
@@ -625,7 +644,7 @@ with tab4:
     else:
         f_col1, f_col2 = st.columns([2, 1])
         with f_col1:
-            sel_folder = st.selectbox("Select Folder:", sorted(folders), key="t4_folder_select")
+            sel_folder = st.selectbox("Filter by Folder:", sorted(folders), key="t4_folder_select")
         filtered_files = [x for x in all_excel_files if sel_folder == "All Folders" or x[0] == sel_folder]
 
         with f_col2:
@@ -643,9 +662,47 @@ with tab4:
                 key="t4_zip_dl"
             )
 
-        file_map = {f"[{disp_f}] {fn}": (fn, full_p) for disp_f, fn, full_p in filtered_files}
+        file_map = {f"[{disp_f}] {fn}": (disp_f, fn, full_p) for disp_f, fn, full_p in filtered_files}
         chosen_label = st.selectbox("Select Stored Excel File:", list(file_map.keys()), key="t4_select")
-        chosen_fn, chosen_path = file_map[chosen_label]
+        chosen_folder, chosen_fn, chosen_path = file_map[chosen_label]
+
+        # --- File Management Expander (Rename / Move / Bulk Delete) ---
+        with st.expander("Manage Files & Folders (Rename, Move, or Bulk Delete)"):
+            import re as _re
+            m_col1, m_col2 = st.columns(2)
+            with m_col1:
+                st.markdown("**Rename Selected File**")
+                new_name_in = st.text_input("New filename (.xlsx):", value=chosen_fn, key="t4_rename_in")
+                if st.button("Apply Rename", key="t4_rename_btn"):
+                    clean_fn = _re.sub(r'[^A-Za-z0-9_.-]+', '_', new_name_in).strip('_')
+                    if clean_fn and not clean_fn.lower().endswith(".xlsx"):
+                        clean_fn += ".xlsx"
+                    if clean_fn:
+                        dest_path = os.path.join(os.path.dirname(chosen_path), clean_fn)
+                        os.rename(chosen_path, dest_path)
+                        st.success(f"Renamed to {clean_fn}")
+                        st.rerun()
+
+            with m_col2:
+                st.markdown("**Move to Folder**")
+                target_folder_in = st.text_input("Target folder name (existing or new):", value=chosen_folder, key="t4_move_in")
+                if st.button("Move File", key="t4_move_btn"):
+                    clean_dir = _re.sub(r'[^A-Za-z0-9_-]+', '_', target_folder_in).strip('_') or "General"
+                    new_dir_path = os.path.join(SAVED_T2_DIR, clean_dir)
+                    os.makedirs(new_dir_path, exist_ok=True)
+                    shutil.move(chosen_path, os.path.join(new_dir_path, chosen_fn))
+                    st.success(f"Moved to {clean_dir}/{chosen_fn}")
+                    st.rerun()
+
+            st.divider()
+            st.markdown("**Bulk Delete Multiple Files**")
+            to_delete = st.multiselect("Select files to permanently delete:", list(file_map.keys()), key="t4_bulk_del_sel")
+            if to_delete and st.button(f"Delete Selected ({len(to_delete)} files)", key="t4_bulk_del_btn"):
+                for lbl in to_delete:
+                    _, _, del_p = file_map[lbl]
+                    if os.path.exists(del_p):
+                        os.remove(del_p)
+                st.rerun()
 
         chosen_df = pd.read_excel(chosen_path)
         st.dataframe(chosen_df, use_container_width=True, hide_index=True)
