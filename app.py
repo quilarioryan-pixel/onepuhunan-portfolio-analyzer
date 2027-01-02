@@ -179,7 +179,7 @@ if st.button("🔒 Logout", key="btn_app_logout"):
     st.session_state.valid_until = ""
     st.rerun()
 
-tab2, tab1, tab3, tab4 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown", "??? 4. Saved Tab 2 Reports"])
+tab2, tab1, tab3, tab4 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown", "4. Saved Tab 2 Reports"])
 with tab1:
     SAVED_LOAN_FILE = "saved_loan_listing.bin"
     SAVED_LOAN_META = "saved_loan_meta.txt"
@@ -370,13 +370,17 @@ with tab1:
             merged[[c for c in export_cols if c in merged.columns]].to_excel(writer, sheet_name="Matched_Loan_Details", index=False)
 
         st.download_button("📥 Download Formatted Excel Report", data=buffer.getvalue(), file_name=f"Portfolio_{role_col.replace(' ', '_')}_{selected_prod.replace(' ', '_')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        SAVED_T2_DIR = "saved_tab2_reports"
-        os.makedirs(SAVED_T2_DIR, exist_ok=True)
-        if st.button("?? Save Report to Tab 4", key="save_t2_report_btn"):
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-            label = f"{datetime.now().strftime('%b %d, %Y %I:%M %p')} | {role_col} | {selected_prod}"
-            pd.to_pickle({"label": label, "df": summary.copy()}, os.path.join(SAVED_T2_DIR, f"rep_{ts}.pkl"))
-            st.success("Saved to Tab 4: Saved Tab 2 Reports!")
+    SAVED_T2_DIR = "saved_tab2_reports"
+    if st.button("Save Report to Tab 4 (Excel Folder)", key="save_t2_report_btn"):
+        folder_name = re.sub(r'[^A-Za-z0-9_-]+', '_', str(role_col)).strip('_') or "General"
+        target_dir = os.path.join(SAVED_T2_DIR, folder_name)
+        os.makedirs(target_dir, exist_ok=True)
+        ts = datetime.now().strftime("%Y-%m-%d_%I-%M-%S%p")
+        prod_clean = re.sub(r'[^A-Za-z0-9_-]+', '_', str(selected_prod)).strip('_') or "All"
+        xlsx_path = os.path.join(target_dir, f"{ts}_{prod_clean}.xlsx")
+        with pd.ExcelWriter(xlsx_path, engine="openpyxl") as w_save:
+            summary.to_excel(w_save, sheet_name="Summary_Report", index=False)
+        st.success(f"Saved Excel file to folder: {folder_name}/{os.path.basename(xlsx_path)}")
 
 
         # Interactive Visual Charts Section
@@ -596,37 +600,66 @@ with tab3:
 
 
 with tab4:
-    st.subheader("??? Stored Loan Portfolio Reports (from Tab 2)")
+    st.subheader("Stored Loan Portfolio Excel Folder (from Tab 2)")
     SAVED_T2_DIR = "saved_tab2_reports"
     os.makedirs(SAVED_T2_DIR, exist_ok=True)
-    rep_files = sorted([f for f in os.listdir(SAVED_T2_DIR) if f.endswith(".pkl")], reverse=True)
-    if not rep_files:
-        st.info("No saved Tab 2 reports yet. Generate a report in Tab 2 and click 'Save Report to Tab 4'.")
+
+    # Scan all subfolders for .xlsx files
+    all_excel_files = []
+    folders = ["All Folders"]
+    for root, dirs, files in os.walk(SAVED_T2_DIR):
+        rel_folder = os.path.relpath(root, SAVED_T2_DIR)
+        if rel_folder != "." and rel_folder not in folders:
+            folders.append(rel_folder)
+        for fn in files:
+            if fn.lower().endswith(".xlsx"):
+                full_p = os.path.join(root, fn)
+                disp_folder = "Root" if rel_folder == "." else rel_folder
+                all_excel_files.append((disp_folder, fn, full_p))
+
+    all_excel_files.sort(key=lambda x: os.path.getmtime(x[2]), reverse=True)
+
+    if not all_excel_files:
+        st.info("No saved Excel reports yet. Generate a report in Tab 2 and click 'Save Report to Tab 4 (Excel Folder)'.")
     else:
-        records = {}
-        for fn in rep_files:
-            try:
-                item = pd.read_pickle(os.path.join(SAVED_T2_DIR, fn))
-                records[item["label"]] = (fn, item["df"])
-            except Exception:
-                pass
-        if records:
-            chosen = st.selectbox("Select a Stored Report:", list(records.keys()), key="t4_select")
-            chosen_fn, chosen_df = records[chosen]
-            st.dataframe(chosen_df, use_container_width=True, hide_index=True)
-            c1, c2 = st.columns([2, 1])
-            with c1:
-                buf4 = io.BytesIO()
-                with pd.ExcelWriter(buf4, engine="openpyxl") as w4:
-                    chosen_df.to_excel(w4, sheet_name="Saved_Tab2_Report", index=False)
+        f_col1, f_col2 = st.columns([2, 1])
+        with f_col1:
+            sel_folder = st.selectbox("Select Folder:", sorted(folders), key="t4_folder_select")
+        filtered_files = [x for x in all_excel_files if sel_folder == "All Folders" or x[0] == sel_folder]
+
+        with f_col2:
+            import zipfile
+            zip_buf = io.BytesIO()
+            with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for disp_f, fn, full_p in filtered_files:
+                    zf.write(full_p, arcname=os.path.join(disp_f, fn))
+            st.write("")
+            st.download_button(
+                f"Download Folder as ZIP ({len(filtered_files)} files)",
+                data=zip_buf.getvalue(),
+                file_name=f"Stored_Reports_{sel_folder}.zip",
+                mime="application/zip",
+                key="t4_zip_dl"
+            )
+
+        file_map = {f"[{disp_f}] {fn}": (fn, full_p) for disp_f, fn, full_p in filtered_files}
+        chosen_label = st.selectbox("Select Stored Excel File:", list(file_map.keys()), key="t4_select")
+        chosen_fn, chosen_path = file_map[chosen_label]
+
+        chosen_df = pd.read_excel(chosen_path)
+        st.dataframe(chosen_df, use_container_width=True, hide_index=True)
+
+        c1, c2 = st.columns([2, 1])
+        with c1:
+            with open(chosen_path, "rb") as f_xlsx:
                 st.download_button(
-                    "?? Download Selected Excel",
-                    data=buf4.getvalue(),
-                    file_name=f"{chosen_fn.replace('.pkl', '.xlsx')}",
+                    "Download Selected Excel (.xlsx)",
+                    data=f_xlsx.read(),
+                    file_name=chosen_fn,
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     key="t4_dl"
                 )
-            with c2:
-                if st.button("??? Delete This Report", key="t4_del"):
-                    os.remove(os.path.join(SAVED_T2_DIR, chosen_fn))
-                    st.rerun()
+        with c2:
+            if st.button("Delete This Excel File", key="t4_del"):
+                os.remove(chosen_path)
+                st.rerun()
