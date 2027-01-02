@@ -179,7 +179,7 @@ if st.button("🔒 Logout", key="btn_app_logout"):
     st.session_state.valid_until = ""
     st.rerun()
 
-tab2, tab1, tab3 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown"])
+tab2, tab1, tab3, tab4 = st.tabs(["🏢 1. Center & Officer Master List", "📊 2. Loan Portfolio Analyzer", "📈 3. Advanced Grant & Portfolio Breakdown", "??? 4. Saved Tab 2 Reports"])
 with tab1:
     SAVED_LOAN_FILE = "saved_loan_listing.bin"
     SAVED_LOAN_META = "saved_loan_meta.txt"
@@ -370,6 +370,13 @@ with tab1:
             merged[[c for c in export_cols if c in merged.columns]].to_excel(writer, sheet_name="Matched_Loan_Details", index=False)
 
         st.download_button("📥 Download Formatted Excel Report", data=buffer.getvalue(), file_name=f"Portfolio_{role_col.replace(' ', '_')}_{selected_prod.replace(' ', '_')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        SAVED_T2_DIR = "saved_tab2_reports"
+        os.makedirs(SAVED_T2_DIR, exist_ok=True)
+        if st.button("?? Save Report to Tab 4", key="save_t2_report_btn"):
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            label = f"{datetime.now().strftime('%b %d, %Y %I:%M %p')} | {role_col} | {selected_prod}"
+            pd.to_pickle({"label": label, "df": summary.copy()}, os.path.join(SAVED_T2_DIR, f"rep_{ts}.pkl"))
+            st.success("Saved to Tab 4: Saved Tab 2 Reports!")
 
 
         # Interactive Visual Charts Section
@@ -586,3 +593,40 @@ with tab3:
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 key="t3_dl"
             )
+
+
+with tab4:
+    st.subheader("??? Stored Loan Portfolio Reports (from Tab 2)")
+    SAVED_T2_DIR = "saved_tab2_reports"
+    os.makedirs(SAVED_T2_DIR, exist_ok=True)
+    rep_files = sorted([f for f in os.listdir(SAVED_T2_DIR) if f.endswith(".pkl")], reverse=True)
+    if not rep_files:
+        st.info("No saved Tab 2 reports yet. Generate a report in Tab 2 and click 'Save Report to Tab 4'.")
+    else:
+        records = {}
+        for fn in rep_files:
+            try:
+                item = pd.read_pickle(os.path.join(SAVED_T2_DIR, fn))
+                records[item["label"]] = (fn, item["df"])
+            except Exception:
+                pass
+        if records:
+            chosen = st.selectbox("Select a Stored Report:", list(records.keys()), key="t4_select")
+            chosen_fn, chosen_df = records[chosen]
+            st.dataframe(chosen_df, use_container_width=True, hide_index=True)
+            c1, c2 = st.columns([2, 1])
+            with c1:
+                buf4 = io.BytesIO()
+                with pd.ExcelWriter(buf4, engine="openpyxl") as w4:
+                    chosen_df.to_excel(w4, sheet_name="Saved_Tab2_Report", index=False)
+                st.download_button(
+                    "?? Download Selected Excel",
+                    data=buf4.getvalue(),
+                    file_name=f"{chosen_fn.replace('.pkl', '.xlsx')}",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key="t4_dl"
+                )
+            with c2:
+                if st.button("??? Delete This Report", key="t4_del"):
+                    os.remove(os.path.join(SAVED_T2_DIR, chosen_fn))
+                    st.rerun()
