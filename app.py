@@ -372,6 +372,7 @@ with tab1:
         st.download_button("📥 Download Formatted Excel Report", data=buffer.getvalue(), file_name=f"Portfolio_{role_col.replace(' ', '_')}_{selected_prod.replace(' ', '_')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     SAVED_T2_DIR = "saved_tab2_reports"
     if st.button("Save Report to Tab 4 (Excel Folder)", key="save_t2_report_btn"):
+        import re
         folder_name = re.sub(r'[^A-Za-z0-9_-]+', '_', str(role_col)).strip('_') or "General"
         target_dir = os.path.join(SAVED_T2_DIR, folder_name)
         os.makedirs(target_dir, exist_ok=True)
