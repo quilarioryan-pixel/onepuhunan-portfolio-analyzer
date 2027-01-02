@@ -626,7 +626,10 @@ with tab4:
     os.makedirs(SAVED_T2_DIR, exist_ok=True)
 
     all_excel_files = []
-    default_folders = ["Sales_Officer", "Senior_Account_Officer", "Branch"]
+    branch_dir = os.path.join(SAVED_T2_DIR, "Branch")
+    if os.path.isdir(branch_dir) and not os.listdir(branch_dir):
+        os.rmdir(branch_dir)
+    default_folders = ["Sales_Officer", "Senior_Account_officer", "Loan_branch_name"]
     for df_name in default_folders:
         os.makedirs(os.path.join(SAVED_T2_DIR, df_name), exist_ok=True)
     folders = ["All Folders"] + default_folders
