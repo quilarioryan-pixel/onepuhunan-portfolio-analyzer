@@ -626,7 +626,10 @@ with tab4:
     os.makedirs(SAVED_T2_DIR, exist_ok=True)
 
     all_excel_files = []
-    folders = ["All Folders"]
+    default_folders = ["Sales_Officer", "Senior_Account_Officer", "Branch"]
+    for df_name in default_folders:
+        os.makedirs(os.path.join(SAVED_T2_DIR, df_name), exist_ok=True)
+    folders = ["All Folders"] + default_folders
     for root, dirs, files in os.walk(SAVED_T2_DIR):
         rel_folder = os.path.relpath(root, SAVED_T2_DIR)
         if rel_folder != "." and rel_folder not in folders:
